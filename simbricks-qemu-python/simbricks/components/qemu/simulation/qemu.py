@@ -105,7 +105,7 @@ class QemuSim(sim_host.HostSim):
         if self.kernel_path is not None:
             return
         for host in self.filter_components_by_type(ty=sys_host.FullSystemHost):
-            await self.pull_boot_artifacts(inst, host, [disk_images.BootArtifact.VMLINUZ])
+            await self.pull_boot_artifacts(inst, host, [disk_images.BootArtifact.VMLINUZ, disk_images.BootArtifact.INITRD])
 
     def toJSON(self) -> dict:
         json_obj = super().toJSON()
@@ -207,6 +207,9 @@ class QemuSim(sim_host.HostSim):
 
         if self.initrd is not None:
             cmd += f" -initrd {inst.env.work_dir_or_abs(self.initrd, True)} "
+        elif self.check_boot_artifact(host_spec, disk_images.BootArtifact.INITRD):
+            initrd = self.boot_artifact(host_spec, disk_images.BootArtifact.INITRD)
+            cmd += f" -initrd {inst.env.work_dir_or_abs(initrd, True)} "
 
         kcmd_append = ""
         if host_spec.kcmd_append is not None:
@@ -215,9 +218,11 @@ class QemuSim(sim_host.HostSim):
         for index, disk in enumerate(self._disk_images[host_spec]):
             format = disk[0].find_format(self)
             cmd += f"-drive file={disk[1]},if=ide,index={index},media=disk,driver={format} "
+        # net.ifnames=0: the initrd's udev would otherwise rename eth0 (e.g. to
+        # enp0s2np0) before guestinit.sh runs, which expects the kernel names.
         cmd += (
             '-append "earlyprintk=ttyS0 console=ttyS0 root=/dev/sda1 '
-            f'init=/home/ubuntu/guestinit.sh rw{kcmd_append}" '
+            f'init=/home/ubuntu/guestinit.sh rw net.ifnames=0{kcmd_append}" '
             f"-m {host_spec.memory} -smp {host_spec.cores} "
         )
 
