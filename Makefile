@@ -66,7 +66,8 @@ qemu/ready: qemu
 			--extra-ldflags="$(LDFLAGS) --sysroot=$(CONDA_BUILD_SYSROOT) -L$(SIMBRICKS_LIB_DIR) -lstdc++ -latomic" \
 			--enable-simbricks \
 			--enable-simbricks-pci \
-			--enable-simbricks-eth && \
+			--enable-simbricks-eth \
+			--enable-zstd && \
 	  $(MAKE)
 	touch $@
 

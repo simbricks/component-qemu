@@ -8,5 +8,12 @@
 			]
 		}
 	},
-	"remoteUser": "simbricks"
+	"remoteUser": "simbricks",
+	"remoteEnv": {
+		"PATH": "${containerWorkspaceFolder}/qemu/build:${containerEnv:PATH}"
+	},
+	"runArgs": [
+		"--device=/dev/kvm"
+	],
+	"onCreateCommand": "./.devcontainer/onCreate.sh"
 }

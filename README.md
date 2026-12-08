@@ -15,6 +15,7 @@ simulator they need.
 | `conda-recipes/simbricks-qemu-python/` | Conda recipe for the noarch python package. |
 | `conda-recipes/simbricks-qemu-bin/` | Conda recipe for the compiled QEMU binary (`simbricks-qemu-bin`), which depends on `simbricks-qemu-python`. |
 | `conda-recipes/conda_build_config.yaml` | Shared version / URL variables used by both recipes. |
+| `examples/hello_world.py` | Minimal SimBricks experiment: QEMU boots Ubuntu and echoes `hello world`. |
 | `Makefile` | Top-level driver for the builds below. |
 | `.devcontainer/conda-build/` | VS Code dev container providing a ready-to-use conda build environment. |
 
@@ -40,9 +41,13 @@ install them by hand.
 - A conda installation with `conda build` available. The easiest path is the
   bundled dev container (`.devcontainer/conda-build/`), based on the SimBricks
   `conda-build-env` image — "Reopen in Container" in VS Code and everything
-  (conda-build, toolchain, channels) is ready.
-- If not using the dev container: a C/C++ toolchain plus `meson`, `ninja`,
-  `pkg-config`, `flex`, and `bison` for the QEMU build.
+  (conda-build, toolchain, channels) is ready. On creation it also installs the
+  apt packages needed to build QEMU directly and to run the [example](#example)
+  (see `.devcontainer/onCreate.sh`).
+- If not using the dev container: a C/C++ toolchain plus `ninja`, `pkg-config`,
+  `flex`, `bison`, and the glib, pixman, zlib, zstd and libfdt development
+  packages for the QEMU build. zstd is required: SimBricks compresses disk
+  images with it via `qemu-img`.
 
 ## Building the conda packages
 
@@ -71,14 +76,13 @@ are changing.
 ### QEMU binary
 
 ```sh
-# Configure + build QEMU. Point the SimBricks include/lib dirs at your env
-# (e.g. your conda prefix) so the --enable-simbricks build can link.
-make qemu-build \
-    SIMBRICKS_INC_DIR="$CONDA_PREFIX/include" \
-    SIMBRICKS_LIB_DIR="$CONDA_PREFIX/lib/simbricks"
+# Configure + build QEMU against the simbricks-lib installed in the conda env.
+# The rpath is needed because the build also picks up some libraries (ncurses,
+# iconv, ...) from the conda env, which are not on the default library path.
+make qemu-build PREFIX="$CONDA_PREFIX" LDFLAGS="-Wl,-rpath,$CONDA_PREFIX/lib"
 
-# Install the binaries into PREFIX (defaults to ./out; override as needed).
-make qemu-install PREFIX="$PWD/out"
+# Install the binaries into the conda env (so they are on PATH).
+make qemu-install PREFIX="$CONDA_PREFIX"
 
 # Reset the build.
 make clean
@@ -90,6 +94,21 @@ make clean
 # Editable install — iterate on the python code without reinstalling.
 make python-develop
 ```
+
+## Example
+
+`examples/hello_world.py` is a minimal SimBricks experiment: a single QEMU host
+boots Ubuntu, runs `echo hello world` and powers off.
+
+```sh
+simbricks-run --verbose --force examples/hello_world.py
+```
+
+It uses the `qemu-system-x86_64` found on `PATH`, i.e. the local build after
+`make qemu-install PREFIX="$CONDA_PREFIX"`. The first run downloads the Ubuntu
+disk image (~420 MB) into `out/.image-cache`. With `--verbose` the guest console
+(including `hello world`) is printed live; it is also recorded in
+`out/qemu-hello-world/<run>/output/out.json`.
 
 ## Make target reference
 
@@ -110,7 +129,7 @@ make python-develop
 |---|---|---|
 | `PREFIX` | `$(pwd)/out` | Install prefix for `qemu-install`. |
 | `SIMBRICKS_INC_DIR` | `$(PREFIX)/include` | SimBricks headers for the QEMU build. |
-| `SIMBRICKS_LIB_DIR` | `$(PREFIX)/lib/simbricks` | SimBricks libraries for the QEMU build. |
+| `SIMBRICKS_LIB_DIR` | `$(PREFIX)/lib` | SimBricks libraries for the QEMU build. |
 | `PYTHON` | `python` | Interpreter used for `python-develop`. |
 | `SIMB_CONDA_CHANNEL` | `-c https://conda.simbricks.io/latest` | Channel searched by `conda build` for external SimBricks deps. |
 | `OUTPUT_FOLDER` | *(unset)* | If set, passed to `conda build --output-folder`. |
