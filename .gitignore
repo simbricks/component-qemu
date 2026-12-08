@@ -2,3 +2,4 @@ __pycache__/
 simbricks-qemu-python/dist/
 /qemu/ready
 .vscode
+/out/
